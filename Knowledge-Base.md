@@ -59,3 +59,272 @@ To successfully run the unit tests you must:
 *     properly configure the engine under the "Unit Test Config" section: the paths should point to the correct location of test rule bases (file and http sources) and temporary folder,
 *     have the XML schemas and DTDs copied in the output folder else validation of the rule bases generated during the unit test phase will fail. 
 
+## Flow Engine
+
+### Asserting Generic Types
+
+Here is how you assert a `System.Collections.Generic.Dictionary<string,string>` from a FlowEngine rule:
+
+    <Assert id="dictionaryStringString"
+            type="System.Collections.Generic.Dictionary`2[System.String,System.String]" />
+
+
+### An overview of binder methods to override or implement
+
+To perform specific actions and comparisons, the engine can call methods developed by the user: these methods are stored in a component that is called a Binder, which is very similar to the code-behind concept of ASP.NET pages (in this case the binder code would be behind the rule base).
+
+The engine supports two kinds of binders: CSharp Binders, which implement NxBRE.!InferenceEngine.IO.IBinder, and Flow Engine Binders, which uses the Flow Engine of NxBRE for performing the specific actions (stored in Sets that follow a naming convention).
+
+Always consult the API doc of NxBRE to have the most up-to-date list of binder features (see class NxBRE.!InferenceEngine.IO.IBinder).
+
+#### Process related methods
+
+Depending on the kind of binder, control is passed to user code either before and after the engine process or fully delegated to user code that must start the inference process.
+
+##### Flow Engine Binder
+The Sets to define are either BeforeProcess and AfterProcess or ControlProcess. The engine façade is available in a context variable named NxBRE-IE and all the business objects are available in the context under the ID they were entered in the hashtable passed to ie.Process().
+
+##### CSharp Binder
+Implement the BeforeProcess and AfterProcess methods or the ControlProcess method, as defined in the IBinder interface. The engine façade is available as an instance property named IEF and the business objects are available in a property named BusinessObjects.
+
+#### Comparison of individual predicates
+
+Individual predicate are usually interpreted as values unless they follow certain patterns. In this case, they are evaluated against the individual value of a potentially matching fact via a binder (or a direct expression, which is not the subject of this page).
+
+In the following atom, the string "min(150000,EUR)" will be interpreted as an expression to be evaluated in a binder because it matches the regular expression defined in NxBRE.!InferenceEngine.IO.AbstractBinder:
+
+`<Atom>`
+ `<op>`
+  `<Rel>Amount</Rel>`
+ `</op>`
+ `<Var>Transaction</Var>`
+ `<Ind>min(150000,EUR)</Ind>`
+`</Atom>`
+
+The method to implement to estimate this expression must return a boolean.
+
+Flow Engine Binder
+Define a Set whose id is "Evaluate_" + function_name + "_Argx" (where x is counted from 0 to the number of arguments of the function) and whose return value should be a boolean stored in the engine context under the ID "IE-RESULT". For the above example, it would be like this:
+
+<Set id="Evaluate_min_Arg0_Arg1">
+ <Logic>
+  <If>
+   <And>
+    <GreaterThanEqualTo leftId="CurrentAmount" rightId="LimitAmount">
+    <ObjectLookup id="CurrentAmount" objectId="MNYCNV" member="Convert">
+      <Argument valueId="IE-PREDICATE"/>
+      <Argument valueId="Arg1"/>
+    </ObjectLookup>
+    <ObjectLookup id="LimitAmount" type="NxBRE.Util.Reflection" member="CastValue">
+      <Argument valueId="Arg0"/>
+      <Argument value="System.Double"/>
+    </ObjectLookup>
+    </GreaterThanEqualTo>
+   </And>
+   <Do>
+    <Boolean id="IE-RESULT" value="true"/>
+   </Do>
+  </If>
+  <Else>
+   <Boolean id="IE-RESULT" value="false"/>
+  </Else>
+ </Logic>
+</Set>
+
+In the above code, note how:
+
+    the predicate onto which the evaluation is performed is passed in the IE-PREDICATE context value,
+    the function arguments defined in the rule base (150000 and EUR in the above example) are received as strings in the Arg0 and Arg1 context values,
+    business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are accessed by their ID directly in the context ("MNYCNV" in this example). 
+
+CSharp Binder
+Implement the Evaluate method as defined in the IBinder interface, with an internal selection mechanism based on the method signature defined as function_name + "_Argx" (where x is counted from 0 to the number of arguments of the function). For the above example, it would be like this:
+
+public override bool Evaluate(object predicate, string function, string[] arguments) {
+ switch(function) {
+  case "min_Arg0_Arg1":
+   return ((MoneyConverter)BusinessObjects["MNYCNV"]).Convert((Money)predicate, arguments[1]) >= Double.Parse(arguments[0]);
+  }
+ throw new Exception("Binder can not evaluate " + function);
+}
+
+In the above code, note how:
+
+    the predicate onto which the evaluation is performed is passed in the predicate argument,
+    the function arguments defined in the rule base (150000 and EUR in the above example) are received as strings in the arguments array,
+    business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are available in the BusinessObjects property and accessed by their ID ("MNYCNV" in this example). 
+
+
+Note: NxBRE's internal operators are automatically bound: the expression in the following example does not need to be resolved by the binder:
+
+<Atom>
+ <op>
+  <Rel>probe</Rel>
+ </op>
+ <Var>object</Var>
+ <Ind uri="nxbre://operator">Equals(100)</Ind>
+</Atom>
+
+Function-based atom relationships
+
+Atoms are primarily matched on their relation types, i.e. the value that is in the <rel> tag. It is possible to use an function in the relation to represent atoms that will be considered positive if the function returns true. This kind of atom, similarly to NAF ones, do not contribute any predicate value to an implication or a query: they simply invalidate the evaluation branch in the inference process.
+
+In the following atom, the string "WithinTolerance" will be interpreted as a function-based relation to be evaluated in the binder because it matches the simple pattern "*()":
+
+<Atom>
+  <op>
+    <Rel>WithinTolerance()</Rel>
+  </op>
+  <Var>Value</Var>
+  <Var>Threshold</Var>
+  <Var>Percent Tolerance</Var>
+</Atom>
+
+Alternatively, as shown in the following atom, it is possible to use the "binder" URI to deterministically define the rest of the relationship as being to be resolved by the binder:
+
+<Atom>
+  <op>
+    <Rel uri="nxbre://binder">WithinTolerance</Rel>
+  </op>
+  <Var>Value</Var>
+  <Var>Threshold</Var>
+  <Var>Percent Tolerance</Var>
+</Atom>
+
+The method to implement to estimate this expression must return a boolean.
+
+Flow Engine Binder
+Define a Set whose id is "Relate_" + relation_name + "_Argx" (where x is counted from 0 to the number of arguments of the function) and whose return value should be a boolean stored in the engine context under the ID "IE-RESULT". For the above example, it would be like this:
+
+<Set id="Relate_WithinTolerance_Arg0_Arg1_Arg2">
+  <ObjectLookup id="ActualScore" type="NxBRE.Util.Reflection" member="CastValue">
+    <Argument valueId="Arg0"/>
+    <Argument value="System.Double"/>
+  </ObjectLookup>
+  <ObjectLookup id="ScoreThreshold" type="NxBRE.Util.Reflection" member="CastValue">
+    <Argument valueId="Arg1"/>
+    <Argument value="System.Double"/>
+  </ObjectLookup>
+  <ObjectLookup id="PercentThreshold" type="NxBRE.Util.Reflection" member="CastValue">
+    <Argument valueId="Arg2"/>
+    <Argument value="System.Double"/>
+  </ObjectLookup>
+  <ObjectLookup id="HundredMinusPercentThreshold" type="NxBRE.Util.Maths" member="Subtract">
+    <Argument value="100" type="Double"/>
+    <Argument valueId="PercentThreshold"/>
+  </ObjectLookup>
+  <ObjectLookup id="ScoreThresholdWithTolerance" type="NxBRE.Util.Maths" member="Multiply">
+    <Argument valueId="ScoreThreshold"/>
+    <Argument valueId="HundredMinusPercentThreshold"/>
+    <Argument value=".01" type="Double"/>
+  </ObjectLookup>
+  <Logic>
+    <If>
+      <And>
+        <GreaterThanEqualTo leftId="ActualScore" rightId="ScoreThresholdWithTolerance"/>
+      </And>
+      <Do>
+        <Boolean id="IE-RESULT" value="true"/>
+      </Do>
+    </If>
+    <Else>
+      <Boolean id="IE-RESULT" value="false"/>
+    </Else>
+  </Logic>
+</Set>
+
+Note that:
+
+    the function relation arguments defined in the rule base (Value, Threshold and Percent Tolerance in the above example) are received as objects in the Arg0, Arg1 and Arg2 context values,
+    business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are accessible by their ID directly in the context. 
+
+CSharp Binder
+Implement the Relate method as defined in the IBinder interface, with an internal selection mechanism based on the method signature defined as function_name + "_Argx" (where x is counted from 0 to the number of arguments of the function). For the above example, it would be like this:
+
+public override bool Relate(string function, object[] predicates) {
+  switch(function) {
+    case "WithinTolerance_Arg0_Arg1_Arg2":
+      return Convert.ToDouble(predicates[0]) >= (Convert.ToDouble(predicates[1]) * (100d - Convert.ToDouble(predicates[2])) * .01d);
+  }
+  throw new Exception("Binder can not evaluate " + function);
+}
+
+Note that:
+
+    the function arguments defined in the rule base (Value, Threshold and Percent Tolerance in the above example) are received as objects in the predicates array,
+    business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are available in the BusinessObjects property. 
+
+Expression-based deduction formulas
+
+It is possible to use formulas in a deduction atom of an implication: these formulas will be used for computing the value of the individual predicates of the asserted fact.
+
+In the following atom, the string "CalculateTotalWeight" will be interpreted as a formula to be evaluated in the binder thanks to the URI attribute:
+
+  <Atom>
+    <op>
+      <Rel>Chocolate_Box_Weight</Rel>
+    </op>
+    <Var>Box</Var>
+    <Ind uri="nxbre://binder">CalculateTotalWeight</Ind>
+  </Atom>
+
+
+The method to implement to estimate this expression can return any type. All the resolved variables in the query part of the implication are passed to the function and are accessible by their name (i.e. as strings). If a formula is used in a modifying implication, the predicate values coming from the fact that will be modifed are available by their position (i.e. as integers), starting from 0 for the first predicate. If a formula contains coma-separated values in parenthesis, these values will be available as an IList under the key typeof(NxBRE.Util.Parameter).
+
+Flow Engine Binder
+Define a Set whose id is "Compute_" + formula_name and whose return value should be stored in the engine context under the ID "IE-RESULT". For the above example, it would be like this:
+
+<Set id="Compute_CalculateTotalWeight">
+  <ObjectLookup id="TotalWeight" objectId="IE-ARGUMENTS" member="Item">
+    <Argument value="1" type="Integer"/>
+  </ObjectLookup>
+  <ObjectLookup id="TotalWeight" type="NxBRE.Util.Reflection" member="CastValue">
+    <Argument valueId="TotalWeight"/>
+    <Argument value="System.Double"/>
+  </ObjectLookup>
+  <ObjectLookup id="Quantity" objectId="IE-ARGUMENTS" member="Item">
+    <Argument value="Quantity" type="String"/>
+  </ObjectLookup>
+  <ObjectLookup id="Quantity" type="NxBRE.Util.Reflection" member="CastValue">
+    <Argument valueId="Quantity"/>
+    <Argument value="System.Double"/>
+  </ObjectLookup>
+  <ObjectLookup id="Weight" objectId="IE-ARGUMENTS" member="Item">
+    <Argument value="Weight" type="String"/>
+  </ObjectLookup>
+  <ObjectLookup id="Weight" type="NxBRE.Util.Reflection" member="CastValue">
+    <Argument valueId="Weight"/>
+    <Argument value="System.Double"/>
+  </ObjectLookup>
+  <ObjectLookup id="BagWeight" type="NxBRE.Util.Maths" member="Multiply">
+    <Argument valueId="Quantity"/>
+    <Argument valueId="Weight"/>
+  </ObjectLookup>
+  <ObjectLookup id="IE-RESULT" type="NxBRE.Util.Maths" member="Add">
+    <Argument valueId="TotalWeight"/>
+    <Argument valueId="BagWeight"/>
+  </ObjectLookup>
+</Set>
+
+Note that:
+
+    the arguments for the formula are received as objects in the IE-ARGUMENTS context value and mapped as explained before ; in the previous example TotalWeight is a predicate value coming from a modified fact, while Quantity and Weight are coming from the resolved variables of the body part of the implication,
+    business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are accessible by their ID directly in the context,
+    any extra string arguments passed between parethesis to the formula are accessible as an IList under the ID TYPEOF_PARAMETER. 
+
+CSharp Binder
+Implement the Compute method as defined in the IBinder interface, with an internal selection mechanism based on the function_name. For the above example, it would be like this:
+
+public override object Compute(string operationName, IDictionary arguments) {
+  if (operationName == "CalculateTotalWeight")
+    return System.Convert.ToDouble(arguments[1])+System.Convert.ToDouble(arguments["Quantity"])*System.Convert.ToDouble(arguments["Weight"]);
+  else
+    return null;
+}
+
+Note that:
+
+    the arguments for the formula are received as objects in the arguments IDictionary and mapped as explained before ; in the previous example arguments[1] is a predicate value coming from a modified fact, while Quantity and Weight are coming from the resolved variables of the body part of the implication,
+    business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are available in the BusinessObjects property,
+    any extra string arguments passed between parethesis to the formula are accessible in the arguments IDictionary as an IList stored under the key typeof(org.nxbre.util.Parameter). 
+
