@@ -330,3 +330,42 @@ Note that:
 *     business objects (which are passed to the binder from the application code via `ie.Process(businessObjects)`) are available in the BusinessObjects property,
 *     any extra string arguments passed between parethesis to the formula are accessible in the arguments IDictionary as an IList stored under the key `typeof(org.nxbre.util.Parameter)`. 
 
+###  The binder file is not found while the path that points it is correct
+
+This can happen with on-the-fly compiled binders, when using the LoadFromFile method of the BinderFactory used to generate the binder.
+
+Behind the scene this boils down to this internal switch:
+
+    if (sourceIsString) {
+      cr = compiler.CompileAssemblyFromSource(compilerParameters, source);
+    }
+    else {
+      cr = compiler.CompileAssemblyFromFile(compilerParameters, source);
+    }
+
+where compiler is a `System.!CodeDom.Compiler.ICodeCompiler`.
+
+The mechanism used by .NET to locate the source file behind the `CompileAssemblyFromFile` method is more complex than it seems and can, sometimes, produce the unexpected result of not finding a binder file while the full path pointing to it is correct.
+
+A work-around consists in loading the binder source code in a string and use the other compilation method to compile this string directly.
+
+For a CSharp binder, the following code would do the trick:
+
+    using (StreamReader sr = File.OpenText("myruleBase.ruleml.ccb")) {
+      ie = new IEImpl(CSharpBinderFactory.LoadFromString("MyBinder.FQN", sr.ReadToEnd()));
+    }
+
+#### Diagnosing Rule Bases Designed With Visio
+
+If you are having issues when opening a rule base created with Visio, here is the easiest way to track down the problem:
+
+1.     Transform your VDX file to RuleML with Source/Resources/Visio2003toRuleML.xsl
+1.     Validate the resulting RuleML rule base with the relevant schema
+1.     Find out the issue and infer the possible cause in the original Visio file
+1.     Apply the correction on the VDX file and retry from step one 
+
+With a proper XML editing environment, steps 1 and 2 take only a few seconds. For step 3, the usual problems are:
+
+*     badly connected atoms, operators or deductions
+*     typos or extra characters in predicates (very often an extra CRLF) 
+
