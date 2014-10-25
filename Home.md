@@ -10,8 +10,8 @@ NxBRE is the first (timely speaking) open-source rule engine for the .NET platfo
 NxBRE 's interest lies first into its simplicity, second in the possibility of easily extending its features by delegating to custom code in the Flow Engine or by writing custom RuleBase adapters or Business Objects binders in the Inference Engine.
 NxBRE can be really useful for projects that have to deal with:
 
-    complex business rules that can not be expressed into one uniform structured manner but require the possibility to have free logical expressions,
-    changing business rules that force recompilation if the new rules must meet unexpected requirements. 
+*     complex business rules that can not be expressed into one uniform structured manner but require the possibility to have free logical expressions,
+*     changing business rules that force recompilation if the new rules must meet unexpected requirements. 
 
 NxBRE is released under the MIT license in order to allow users to legally build commercial solutions that embed NxBRE.
 
