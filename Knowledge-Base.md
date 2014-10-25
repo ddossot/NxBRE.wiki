@@ -426,6 +426,104 @@ Another exercise consists in manually asserting/retracting facts the rule base c
 
 This quick tour gives a first feeling on how the Inference Engine works & behaves.
 
+### Further learning with the console
+
+This entry has been built as a reply to this question on NxBRE's forum:
+
+> I need an example of a complete RuleML file that asserts a simple fact e.g "Bob" is a "Man", that I can load into the NxBRE-IE-Console app. I'd then like to be able to retract the fact. And then I'd like to query for things like "Is Bob a Man?", "Who is Bob?", "How many men are there?", "How many people have the name Bob?".
+
+Please note that all RuleML fragments are suggestions, there are many ways to reach your goals, which might be confusing. Find your preferred way to express facts and to query them.
+
+Here is a complete RuleML file that asserts a simple fact e.g "Bob" is a "Man"
+
+    <?xml version="1.0" encoding="utf-8"?>
+    <RuleML xmlns="http://www.ruleml.org/0.9/xsd" xsi:schemaLocation="http://www.ruleml.org/0.9/xsd ruleml-0_9-nafdatalog.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <Assert>
+            <Atom>
+                <Rel>Gender</Rel>
+                <Ind>Bob</Ind>
+                <Ind>Male</Ind>
+            </Atom>
+        </Assert>
+    </RuleML>
+
+To retract the fact in the Console, do a Ctrl+R then enter "Gender{Bob,Male}" in the dialog box.
+
+Now concerning the queries, it is not possible to create new queries from the Console (as of version 1.2.1), so they have to be pre-defined in the rule base. Some of the questions can be solved by using Queries and others can be solved by using Implications.
+
+    <?xml version="1.0" encoding="utf-8"?>
+    <RuleML xmlns="http://www.ruleml.org/0.9/xsd" xsi:schemaLocation="http://www.ruleml.org/0.9/xsd ruleml-0_9-nafdatalog.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+        <Query>
+            <oid>
+                <Ind>Who is Bob</Ind>
+            </oid>
+            <Atom>
+                <Rel>Gender</Rel>
+                <Ind>Bob</Ind>
+                <Var>The Gender</Var>
+            </Atom>
+        </Query>
+        <Assert>
+            <Atom>
+                <Rel>Gender</Rel>
+                <Ind>Bob</Ind>
+                <Ind>Male</Ind>
+            </Atom>
+            <Implies>
+                <oid>
+                    <Ind>Is Bob A Man</Ind>
+                </oid>
+                <Atom>
+                    <Rel>Gender</Rel>
+                    <Ind>Bob</Ind>
+                    <Var>TheGender</Var>
+                </Atom>
+                <Atom>
+                    <Rel>Is Bob A Man</Rel>
+                    <Ind uri="nxbre://expression">"Male".Equals({var:TheGender})</Ind>
+                </Atom>
+            </Implies>
+            <Implies>
+                <oid>
+                    <Ind>label:How many men are there?;action:count;</Ind>
+                </oid>
+                <Atom>
+                    <Rel>Gender</Rel>
+                    <Var>FirstName</Var>
+                    <Ind>Male</Ind>
+                </Atom>
+                <Atom>
+                    <Rel>Number of Men</Rel>
+                    <Var>value</Var>
+                </Atom>
+            </Implies>
+            <Implies>
+                <oid>
+                    <Ind>label:How many people have the name Bob?;action:count;</Ind>
+                </oid>
+                <Atom>
+                    <Rel>Gender</Rel>
+                    <Ind>Bob</Ind>
+                    <Var>TheGender</Var>
+                </Atom>
+                <Atom>
+                    <Rel>Number of Bobs</Rel>
+                    <Var>value</Var>
+                </Atom>
+            </Implies>
+        </Assert>
+    </RuleML>
+
+Of course, if you add more men and re-process the rule base, you will discover that assert static facts for counted values creates an interesting side effect: you can end-up with the following facts in the working memory:
+
+    Number of Men{1}
+    Number of Men{2}
+
+To solve this you can either:
+
+*     stop using Implications, stick to Queries and programmatically count the number of returned rows to have the count of matching facts (this can be done in a Binder, in the `AfterProcess` method),
+*     assert new people in the Global memory and use isolated memories for processing: the counts will be rolled back every time you switch back to the Global memory to assert/retract facts about people. 
+
 ### Typed Facts And Operators
 
 Why is it that this fact in a RuleML rule base:
@@ -459,6 +557,103 @@ then the engine will automatically cast to the type of the individual predicate,
 This is the "cast to strong type" mechanism that you can find in the code of the engine: any non-string type is considered strong and all individual values found in the rule base will be casted to match this type.
 
 > NB. It is possible to directly assert strong typed facts from a RuleML rule base using Data elements, as shown in the provided sample: typed-facts-0_9.ruleml
+
+### How slots can contribute named values and simplify implications
+
+Support for slots has been introduced in NxBRE v2.5. Since the release of patch for bug 1470721 , NxBRE has gain the capacity to have slots contribute named values in an implication body (as requested by RFE 1483072 ).
+
+This works for fixed value individuals like:
+
+    <Ind>min(150000,EUR)</Ind>
+
+or dynamic ones like:
+
+    <Ind uri="nxbre://expression">{ind}.StartsWith("hello")</Ind>
+    <Ind uri="nxbre://operator">GreaterThan(25)</Ind>
+    <Ind uri="nxbre://binder">isStartingWith(hello)</Ind>
+
+#### How it was before
+
+Let's take a simple rule as an example: "If a measure has a value greater than 25, a warning showing the value must be emitted".
+
+Our immediate approach would be to filter with an operator on the individual, like this:
+
+    <Implies>
+      <Atom>
+         <Rel>measure</Rel>
+         <Ind uri="nxbre://operator">GreaterThan(25)</Ind>
+       </Atom>
+       <Atom>
+          <Rel>warning</Rel>
+          <Var>what can we possibly use here?</Var>
+        </Atom>
+    </Implies>
+
+And the answer to the question above is: nothing! The atom in the body part correctly selects matching facts but do not produce any named value that the head part could reference in a variable.
+
+So, the classical workaround consisted in bringing all the facts and compare them to the threshold with a function-based atom:
+
+    <Implies>
+       <And>
+         <Atom>
+           <Rel>measure</Rel>
+           <Var>value</Var>
+         </Atom>
+         <Atom>
+           <Rel uri="nxbre://operator">GreaterThan</Rel>
+           <Var>value</Var>
+           <Data xsi:type="xs:int">25</Data>
+         </Atom>
+       <And>
+       <Atom>
+          <Rel>warning</Rel>
+          <Var>value</Var>
+        </Atom>
+    </Implies>
+
+This was functional but complex and inefficient.
+
+#### How it is now
+
+Using a slot to name the individual used for selecting the facts allows the following syntax:
+
+    <Implies>
+      <Atom>
+         <Rel>measure</Rel>
+         <slot>
+           <Ind>value</Ind>
+           <Ind uri="nxbre://operator">GreaterThan(25)</Ind>
+         </slot>
+       </Atom>
+       <Atom>
+          <Rel>warning</Rel>
+          <Var>value</Var>
+        </Atom>
+    </Implies>
+
+Neat and efficient!
+
+#### It also works in expression
+
+Sloted values are also available in expressions like variables:
+
+    <Implies>
+        <Atom>
+          <Rel>flight</Rel>
+          <Var>customer</Var>
+          <slot>
+            <Ind>distance</Ind>
+            <Ind uri="nxbre://operator">GreaterThan(999)</Ind>
+          </slot>
+        </Atom>
+        <Atom>
+          <Rel>miles</Rel>
+          <Var>customer</Var>
+          <Ind uri="nxbre://expression">{var:distance}/10</Ind>
+        </Atom>
+    </Implies>
+
+Note that variables supersede slots, i.e. if in the body part of an atom both a variable and a slot have the same name, the variable will contribute values instead of the slot. Of course, having variables or slots with the same name is a pretty bad idea...
 
 ### Parsing query results
 
