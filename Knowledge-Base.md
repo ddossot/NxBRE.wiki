@@ -1,5 +1,3 @@
-# Knowledge Base
-
 ## General
 
 ### First Steps
@@ -33,7 +31,7 @@ This only amounts to a few lines of code in NxBRE:
     ie.Process();
     // query the fact base for deducted facts or directly have the engine affect business objects via events
 
-_NB. these code fragments are just a samples, there are factories and other helpers that can be used. _
+> NB. these code fragments are just a samples, there are factories and other helpers that can be used.
 
 ### Examples
 
@@ -49,3 +47,15 @@ Configuration information is needed for these two cases:
 
 *     when running the unit tests,
 *     when using any other values than the default ones for the different configurable parameters (see PDF documentation for more information). 
+
+### Unit testing NxBRE
+
+Whether you use the pre-compiled assembly provided with the official distribution or you build NxBRE yourself, it is highly recommended to execute the unit tests to certify the engine. Until you will get all green lights in NUnit , you should not use the engine in your project.
+
+Since v3.1.0, the unit tests are located in a friend assembly that is compiled from a different project in the same solution. At run time, you need only to reference NxBRE.dll.
+
+To successfully run the unit tests you must:
+
+*     properly configure the engine under the "Unit Test Config" section: the paths should point to the correct location of test rule bases (file and http sources) and temporary folder,
+*     have the XML schemas and DTDs copied in the output folder else validation of the rule bases generated during the unit test phase will fail. 
+
