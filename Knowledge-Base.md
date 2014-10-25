@@ -392,6 +392,58 @@ And use the printed class in your NxBRE config.
 
 ## Inference Engine
 
+### Quick Tour
+
+If you want to get a feeling on how the Inference Engine runs:
+
+*     start the console
+*     open "discount_lab.ruleml"
+*     list the facts in the working memory with Ctrl+L
+*     run the query with F6, see how it returns nothing,
+*     make the engine infer with F5
+*     see the facts it deducts
+*     list the facts in the WM again
+*     run the query again 
+
+You can then start playing with the WM:
+
+*     re-open the "discount_lab.ruleml" rule base (Ctrl+O),
+*     create a new isolated memory with Ctrl+I
+*     infer with F5
+*     Ctrl+L
+*     roll back to to global WM Ctrl+G
+*     Ctrl+L 
+
+Redo this but this time commit to the global memory and see how the asserted facts are "copied" to the global WM.
+
+Another exercise consists in manually asserting/retracting facts the rule base can understand:
+
+*     re-open the "discount_lab.ruleml" rule base,
+*     process F5
+*     process again : nothing is deducted
+*     assert `luxury{Ferrari}` with Ctrl+A
+*     process again and see how new deductions are made. 
+
+This quick tour gives a first feeling on how the Inference Engine works & behaves.
+
+### Common Inference Engine exceptions explained
+
+`An unhandled exception of type 'org.nxbre.BREException' occurred in nxbre.dll Additional information: Can not locate the rulebase root.`
+
+This happens either because the rule file is not in the format the adapter is expecting or if the schema file pointed by the rule file (schema location) can not be found.
+
+`Error in !RuleBase XYZ.ruleml Element {{{http://www.ruleml.org/0.9/xsd:RuleML}}} not declared. Error in XYZ.ruleml (3,2)`
+
+Same cause as above.
+
+`An unhandled exception has occured Additional information: Index was outside the bounds of the array.`
+
+This usually happens when the body part of the implication has not returned all the variable values required by the head in order to build the a new fact. This problem is common when using Naf or expression-based relation atoms, which do not produce values at all.
+
+`Error in !RuleBase XYZ.ruleml The element '{{{http://www.ruleml.org/0.9/xsd:Data}}}' has xsi:type derivation blocked.`
+
+This usually happens when using RuleML 0.9 typed facts (Data elements) and is due to a broken support of XML types in .NET 1.1. It is solved by applying .NET 1.1 SP1 . 
+
 ### NxBRE DSL
 
 NxBRE DSL, aka **NxDSL**, main goal is to allow rules authors to use their own natural language to write executable rules. Technically this feature is based on:
@@ -401,23 +453,22 @@ NxBRE DSL, aka **NxDSL**, main goal is to allow rules authors to use their own n
 
 In the following example, the words in bold are parsed by ANTLR while the other ones are matched by the regular expression from the definition file.
 
-    **rule** "Discount for regular products"
-    **if**
+    rule "Discount for regular products"
+    if
     The customer is rated premium
-    **and**
+    and
     The product is a regular product
-    **then** deduct
+    then deduct
     The discount on this product for the customer is 5.0 %
 
 The terms in italic are captured by ANTLR and the regular expressions to get values for labels, implication actions and atom values. As you can see, the ANTLR grammar defines and enforces the structure of the rulebase, i.e. the skeleton of the rules, logical blocks and statements.
 
 NxDSL comes with a grammar that allows using French terms for defining the rule structure, thus opening the door to consistently write the body of the rules in the same language, as shown hereafter:
 
-
-règle "Remise pour les produits standard"
-si
-Le client est en catégorie premium
-et
-Le produit est de type standard
-alors déduis
-La remise pour ce produit pour ce client est de 5.0 % 
+    règle "Remise pour les produits standard"
+    si
+    Le client est en catégorie premium
+    et
+    Le produit est de type standard
+    alors déduis
+    La remise pour ce produit pour ce client est de 5.0 %
