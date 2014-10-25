@@ -73,16 +73,16 @@ Here is how you assert a `System.Collections.Generic.Dictionary<string,string>` 
 
 To perform specific actions and comparisons, the engine can call methods developed by the user: these methods are stored in a component that is called a Binder, which is very similar to the code-behind concept of ASP.NET pages (in this case the binder code would be behind the rule base).
 
-The engine supports two kinds of binders: CSharp Binders, which implement NxBRE.!InferenceEngine.IO.IBinder, and Flow Engine Binders, which uses the Flow Engine of NxBRE for performing the specific actions (stored in Sets that follow a naming convention).
+The engine supports two kinds of binders: CSharp Binders, which implement `NxBRE.!InferenceEngine.IO.IBinder`, and Flow Engine Binders, which uses the Flow Engine of NxBRE for performing the specific actions (stored in Sets that follow a naming convention).
 
-Always consult the API doc of NxBRE to have the most up-to-date list of binder features (see class NxBRE.!InferenceEngine.IO.IBinder).
+Always consult the API doc of NxBRE to have the most up-to-date list of binder features (see class `NxBRE.!InferenceEngine.IO.IBinder`).
 
 #### Process related methods
 
 Depending on the kind of binder, control is passed to user code either before and after the engine process or fully delegated to user code that must start the inference process.
 
 ##### Flow Engine Binder
-The Sets to define are either BeforeProcess and AfterProcess or ControlProcess. The engine façade is available in a context variable named NxBRE-IE and all the business objects are available in the context under the ID they were entered in the hashtable passed to ie.Process().
+The Sets to define are either BeforeProcess and AfterProcess or ControlProcess. The engine façade is available in a context variable named NxBRE-IE and all the business objects are available in the context under the ID they were entered in the hashtable passed to `ie.Process()`.
 
 ##### CSharp Binder
 Implement the BeforeProcess and AfterProcess methods or the ControlProcess method, as defined in the IBinder interface. The engine façade is available as an instance property named IEF and the business objects are available in a property named BusinessObjects.
@@ -91,7 +91,7 @@ Implement the BeforeProcess and AfterProcess methods or the ControlProcess metho
 
 Individual predicate are usually interpreted as values unless they follow certain patterns. In this case, they are evaluated against the individual value of a potentially matching fact via a binder (or a direct expression, which is not the subject of this page).
 
-In the following atom, the string "min(150000,EUR)" will be interpreted as an expression to be evaluated in a binder because it matches the regular expression defined in NxBRE.!InferenceEngine.IO.AbstractBinder:
+In the following atom, the string "min(150000,EUR)" will be interpreted as an expression to be evaluated in a binder because it matches the regular expression defined in `NxBRE.!InferenceEngine.IO.AbstractBinder`:
 
     <Atom>
      <op>
@@ -135,7 +135,7 @@ In the above code, note how:
 
 *     the predicate onto which the evaluation is performed is passed in the IE-PREDICATE context value,
 *     the function arguments defined in the rule base (150000 and EUR in the above example) are received as strings in the Arg0 and Arg1 context values,
-*     business objects (which are passed to the binder from the application code via ie.Process(businessObjects)) are accessed by their ID directly in the context ("MNYCNV" in this example). 
+*     business objects (which are passed to the binder from the application code via `ie.Process(businessObjects)`) are accessed by their ID directly in the context ("MNYCNV" in this example). 
 
 #### CSharp Binder
 Implement the Evaluate method as defined in the IBinder interface, with an internal selection mechanism based on the method signature defined as `function_name + "_Argx"` (where x is counted from 0 to the number of arguments of the function). For the above example, it would be like this:
@@ -152,7 +152,7 @@ In the above code, note how:
 
 *     the predicate onto which the evaluation is performed is passed in the predicate argument,
 *     the function arguments defined in the rule base (150000 and EUR in the above example) are received as strings in the arguments array,
-*     business objects (which are passed to the binder from the application code via `ie.Process(businessObjects))` are available in the `BusinessObjects` property and accessed by their ID ("MNYCNV" in this example). 
+*     business objects (which are passed to the binder from the application code via `ie.Process(businessObjects)`) are available in the `BusinessObjects` property and accessed by their ID ("MNYCNV" in this example). 
 
 Note: NxBRE's internal operators are automatically bound: the expression in the following example does not need to be resolved by the binder:
 
@@ -236,7 +236,7 @@ Define a Set whose id is "Relate_" + relation_name + "_Argx" (where x is counted
 Note that:
 
 *     the function relation arguments defined in the rule base (Value, Threshold and Percent Tolerance in the above example) are received as objects in the Arg0, Arg1 and Arg2 context values,
-*     business objects (which are passed to the binder from the application code via ie. `Process(businessObjects)`) are accessible by their ID directly in the context. 
+*     business objects (which are passed to the binder from the application code via `ie.Process(businessObjects)`) are accessible by their ID directly in the context. 
 
 #### CSharp Binder
 Implement the Relate method as defined in the IBinder interface, with an internal selection mechanism based on the method signature defined as `function_name + "_Argx"` (where x is counted from 0 to the number of arguments of the function). For the above example, it would be like this:
@@ -269,7 +269,7 @@ In the following atom, the string "CalculateTotalWeight" will be interpreted as 
     </Atom>
 
 
-The method to implement to estimate this expression can return any type. All the resolved variables in the query part of the implication are passed to the function and are accessible by their name (i.e. as strings). If a formula is used in a modifying implication, the predicate values coming from the fact that will be modifed are available by their position (i.e. as integers), starting from 0 for the first predicate. If a formula contains coma-separated values in parenthesis, these values will be available as an IList under the key `typeof(NxBRE.Util.Parameter)`.
+The method to implement to estimate this expression can return any type. All the resolved variables in the query part of the implication are passed to the function and are accessible by their name (i.e. as strings). If a formula is used in a modifying implication, the predicate values coming from the fact that will be modified are available by their position (i.e. as integers), starting from 0 for the first predicate. If a formula contains coma-separated values in parenthesis, these values will be available as an IList under the key `typeof(NxBRE.Util.Parameter)`.
 
 #### Flow Engine Binder
 
