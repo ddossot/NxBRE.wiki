@@ -355,7 +355,7 @@ For a CSharp binder, the following code would do the trick:
       ie = new IEImpl(CSharpBinderFactory.LoadFromString("MyBinder.FQN", sr.ReadToEnd()));
     }
 
-#### Diagnosing Rule Bases Designed With Visio
+### Diagnosing Rule Bases Designed With Visio
 
 If you are having issues when opening a rule base created with Visio, here is the easiest way to track down the problem:
 
@@ -369,3 +369,55 @@ With a proper XML editing environment, steps 1 and 2 take only a few seconds. Fo
 *     badly connected atoms, operators or deductions
 *     typos or extra characters in predicates (very often an extra CRLF) 
 
+### Reflection call to VB.NET class fails
+
+If you have issues calling a VB.NET shared method from NxBRE, with a construct like this:
+
+    <ObjectLookup id="MyValue" type="{TargetClass}, {AssemblyName}" member="{MethodName}">
+      <Argument value="2" type="String" />
+    </ObjectLookup>
+
+Give errors like that:
+
+    Error when processing RuleFactory id: MyValue ---> System.TypeLoadException: Could not load type 'TargetClass' from assembly 'AssemblyName.'
+
+It means that the VB.NET assembly is well found but the target class is not what you think it is. This can happen if your class is not in any namespace, as VB.NET will but them in a namespace based on the assembly name.
+
+Anyway, to be sure of the correct target class name, run this little code:
+
+    Dim rt As Type = New clsUtil().GetType
+    Console.WriteLine(rt)
+
+And use the printed class in your NxBRE config.
+
+## Inference Engine
+
+### NxBRE DSL
+
+NxBRE DSL, aka **NxDSL**, main goal is to allow rules authors to use their own natural language to write executable rules. Technically this feature is based on:
+
+*     a language-specific ANTLR grammar that strictly enforces the structure of a rule file: this file is not supposed to be edited by the implementer,
+*     a custom definition file that translates statements into RuleML atoms: this file must be created by the implementer to capture, with regular expressions, the natural language fragments and how they translate in RuleML atoms. 
+
+In the following example, the words in bold are parsed by ANTLR while the other ones are matched by the regular expression from the definition file.
+
+    **rule** "Discount for regular products"
+    **if**
+    The customer is rated premium
+    **and**
+    The product is a regular product
+    **then** deduct
+    The discount on this product for the customer is 5.0 %
+
+The terms in italic are captured by ANTLR and the regular expressions to get values for labels, implication actions and atom values. As you can see, the ANTLR grammar defines and enforces the structure of the rulebase, i.e. the skeleton of the rules, logical blocks and statements.
+
+NxDSL comes with a grammar that allows using French terms for defining the rule structure, thus opening the door to consistently write the body of the rules in the same language, as shown hereafter:
+
+
+règle "Remise pour les produits standard"
+si
+Le client est en catégorie premium
+et
+Le produit est de type standard
+alors déduis
+La remise pour ce produit pour ce client est de 5.0 % 
