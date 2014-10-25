@@ -426,6 +426,40 @@ Another exercise consists in manually asserting/retracting facts the rule base c
 
 This quick tour gives a first feeling on how the Inference Engine works & behaves.
 
+### Typed Facts And Operators
+
+Why is it that this fact in a RuleML rule base:
+
+    <Atom>
+      <Rel>Hour</Rel>
+      <Ind>CALL0001</Ind>
+      <Ind>15</Ind>
+    </Atom>
+
+is not selected by this atom:
+
+    <Atom>
+      <Rel>Hour</Rel>
+      <Var>Call</Var>
+      <Ind uri="nxbre://operator">GreaterThanEqualTo(7)</Ind>
+    </Atom>
+
+Is the `GreaterThanEqualTo` operator broken?
+
+Not at all! The reason is that facts expressed with `Ind` elements are typeless, i.e. they are pure string objects.
+
+So when the comparison is done in the previous example, it is done in text mode: the strings "15" is compared to "7" and is found... smaller!
+
+If you assert the Hour fact from your code or your binder, like this:
+
+    IEF.AssertNewFactOrFail("Hour", new object[]{myCall, myCall.Time.Hour});
+
+then the engine will automatically cast to the type of the individual predicate, hence the "7" will be cast to Int32 and the comparison will work.
+
+This is the "cast to strong type" mechanism that you can find in the code of the engine: any non-string type is considered strong and all individual values found in the rule base will be casted to match this type.
+
+> NB. It is possible to directly assert strong typed facts from a RuleML rule base using Data elements, as shown in the provided sample: typed-facts-0_9.ruleml
+
 ### Common Inference Engine exceptions explained
 
 `An unhandled exception of type 'org.nxbre.BREException' occurred in nxbre.dll Additional information: Can not locate the rulebase root.`
