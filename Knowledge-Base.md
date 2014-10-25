@@ -33,6 +33,8 @@ This only amounts to a few lines of code in NxBRE:
 
 > NB. these code fragments are just a samples, there are factories and other helpers that can be used.
 
+***
+
 ### Examples
 
 Running the provided examples (`Discount`, `Login`, `FraudControl` and `TelcoRating`) requires to pass them a path to the place you have decompressed or SVN synchronized NxBRE.
@@ -48,6 +50,8 @@ Configuration information is needed for these two cases:
 *     when running the unit tests,
 *     when using any other values than the default ones for the different configurable parameters (see PDF documentation for more information). 
 
+***
+
 ### Unit testing NxBRE
 
 Whether you use the pre-compiled assembly provided with the official distribution or you build NxBRE yourself, it is highly recommended to execute the unit tests to certify the engine. Until you will get all green lights in NUnit , you should not use the engine in your project.
@@ -58,6 +62,8 @@ To successfully run the unit tests you must:
 
 *     properly configure the engine under the "Unit Test Config" section: the paths should point to the correct location of test rule bases (file and http sources) and temporary folder,
 *     have the XML schemas and DTDs copied in the output folder else validation of the rule bases generated during the unit test phase will fail. 
+
+***
 
 ## Flow Engine
 
@@ -268,7 +274,6 @@ In the following atom, the string "CalculateTotalWeight" will be interpreted as 
       <Ind uri="nxbre://binder">CalculateTotalWeight</Ind>
     </Atom>
 
-
 The method to implement to estimate this expression can return any type. All the resolved variables in the query part of the implication are passed to the function and are accessible by their name (i.e. as strings). If a formula is used in a modifying implication, the predicate values coming from the fact that will be modified are available by their position (i.e. as integers), starting from 0 for the first predicate. If a formula contains coma-separated values in parenthesis, these values will be available as an IList under the key `typeof(NxBRE.Util.Parameter)`.
 
 #### Flow Engine Binder
@@ -390,6 +395,8 @@ Anyway, to be sure of the correct target class name, run this little code:
 
 And use the printed class in your NxBRE config.
 
+***
+
 ## Inference Engine
 
 ### Quick Tour
@@ -425,6 +432,8 @@ Another exercise consists in manually asserting/retracting facts the rule base c
 *     process again and see how new deductions are made. 
 
 This quick tour gives a first feeling on how the Inference Engine works & behaves.
+
+***
 
 ### Further learning with the console
 
@@ -524,6 +533,8 @@ To solve this you can either:
 *     stop using Implications, stick to Queries and programmatically count the number of returned rows to have the count of matching facts (this can be done in a Binder, in the `AfterProcess` method),
 *     assert new people in the Global memory and use isolated memories for processing: the counts will be rolled back every time you switch back to the Global memory to assert/retract facts about people. 
 
+***
+
 ### Typed Facts And Operators
 
 Why is it that this fact in a RuleML rule base:
@@ -557,6 +568,8 @@ then the engine will automatically cast to the type of the individual predicate,
 This is the "cast to strong type" mechanism that you can find in the code of the engine: any non-string type is considered strong and all individual values found in the rule base will be casted to match this type.
 
 > NB. It is possible to directly assert strong typed facts from a RuleML rule base using Data elements, as shown in the provided sample: typed-facts-0_9.ruleml
+
+***
 
 ### How slots can contribute named values and simplify implications
 
@@ -655,6 +668,29 @@ Sloted values are also available in expressions like variables:
 
 Note that variables supersede slots, i.e. if in the body part of an atom both a variable and a slot have the same name, the variable will contribute values instead of the slot. Of course, having variables or slots with the same name is a pretty bad idea...
 
+***
+
+### Why implications with Naf atoms sometimes show some attitude?
+
+Per definition, `Naf` atoms do not "produce" any predicate value, they are either positive or negative. If they are positive, it means nothing has been found matching, hence no predicate value can be generated.
+
+This explains why the following implication (in Human-Readable Format) will never deduct any new fact:
+
+       !Gender{?user,Female}
+    &  !Gender{?user,Male}
+    ->  UnknownGender{?user}
+
+None of the Gender atoms will produce a predicate value for the user variable, hence the variables of the deduction atom will never been fully resolved so no new atom will ever be created.
+
+To solve this, a predicate-value producing atom must be added, as shown here after:
+
+        Alive{?user}
+       !Gender{?user,Female}
+    &  !Gender{?user,Male}
+    ->  UnknownGender{?user}
+
+***
+
 ### Parsing query results
 
 The results returned by queries run on the fact base of the Inference engine are pretty hard to parse, mainly because they are not evenly structured like a regular RDBMS-backed row set. This is because each result (equivalent to a row) can contain a variable number of facts (equivalent to a variable number of columns).
@@ -674,6 +710,8 @@ The following code fragment hopefully demonstrates how to make sense of a query 
         Console.WriteLine("-(End Results)-\n");
     }
 
+***
+
 ### Common Inference Engine exceptions explained
 
 `An unhandled exception of type 'org.nxbre.BREException' occurred in nxbre.dll Additional information: Can not locate the rulebase root.`
@@ -691,6 +729,8 @@ This usually happens when the body part of the implication has not returned all 
 `Error in !RuleBase XYZ.ruleml The element '{{{http://www.ruleml.org/0.9/xsd:Data}}}' has xsi:type derivation blocked.`
 
 This usually happens when using RuleML 0.9 typed facts (Data elements) and is due to a broken support of XML types in .NET 1.1. It is solved by applying .NET 1.1 SP1 . 
+
+***
 
 ### NxBRE DSL
 
